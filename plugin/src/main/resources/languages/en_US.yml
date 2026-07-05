@@ -13,3 +13,12 @@ command-tab:
   type-item-id: "[Type Item ID you want]"
 
 dupe-removed: "&#98FB98[MythicRewards] &fA illegal item from your inventory has been removed!"
+
+override-lang:
+  reward-summary-border: "&#FFEE00======================="
+  reward-summary-defeated: "&#FF5555⚔ &l{entity-name} &r&#FF4444has been defeated! ⚔"
+  reward-summary-heading: "&#00FFAA✦ TOP DAMAGE DEALERS ✦"
+  reward-summary-first: "@1 &#FF4500🥇 &lFirst: &#FF69B4{player_1} &#FFFFFF(&#32CD32{damage_1}&#FFFFFF | &#1E90FF{percentage_1}%&#FFFFFF)"
+  reward-summary-second: "@2 &#1E90FF🥈 &lSecond: &#00FFFF{player_2} &#FFFFFF(&#32CD32{damage_2}&#FFFFFF | &#FF69B4{percentage_2}%&#FFFFFF)"
+  reward-summary-third: "@3 &#32CD32🥉 &lThird: &#FFD700{player_3} &#FFFFFF(&#32CD32{damage_3}&#FFFFFF | &#FF4500{percentage_3}%&#FFFFFF)"
+  reward-summary-personal: "&#FFAA00✦ Your Rank: &#FF00FF{rank} &#FFFFFF(&#32CD32{damage}/{total-damage}&#FFFFFF | &#1E90FF{percentage}%&#FFFFFF)"

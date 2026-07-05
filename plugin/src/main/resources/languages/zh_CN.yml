@@ -13,3 +13,12 @@ command-tab:
   type-item-id: "[输入你想要的物品 ID]"
 
 dupe-removed: "&#98FB98[MythicRewards] &f你的背包的一件非法物品已被移除!"
+
+override-lang:
+  reward-summary-border: "&#FFEE00======================="
+  reward-summary-defeated: "&#FF5555⚔ &l{entity-name} &r&#FF4444已被击败！ ⚔"
+  reward-summary-heading: "&#00FFAA✦ 伤害排行榜 ✦"
+  reward-summary-first: "@1 &#FF4500🥇 &l第一名：&#FF69B4{player_1} &#FFFFFF（&#32CD32{damage_1}&#FFFFFF | &#1E90FF{percentage_1}%&#FFFFFF）"
+  reward-summary-second: "@2 &#1E90FF🥈 &l第二名：&#00FFFF{player_2} &#FFFFFF（&#32CD32{damage_2}&#FFFFFF | &#FF69B4{percentage_2}%&#FFFFFF）"
+  reward-summary-third: "@3 &#32CD32🥉 &l第三名：&#FFD700{player_3} &#FFFFFF（&#32CD32{damage_3}&#FFFFFF | &#FF4500{percentage_3}%&#FFFFFF）"
+  reward-summary-personal: "&#FFAA00✦ 你的排名：&#FF00FF{rank} &#FFFFFF（&#32CD32{damage}/{total-damage}&#FFFFFF | &#1E90FF{percentage}%&#FFFFFF）"
