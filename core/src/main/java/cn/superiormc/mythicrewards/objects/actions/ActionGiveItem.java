@@ -20,6 +20,7 @@ public class ActionGiveItem extends AbstractRunAction {
     protected void onDoAction(ObjectSingleAction singleAction, Player player, TrackerResult result) {
         if (MythicRewards.freeVersion && ConfigManager.configManager.getEntityMatchMap().size() > 4) {
             TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §cError: Free version can not use give_item or drop_item action when load more than 4 reward rule configs!");
+            return;
         }
         ItemStack item = BuildItem.buildItemStack(player, singleAction.getSection().getConfigurationSection("item"));
         CommonUtil.giveOrDrop(player, item);
