@@ -4,12 +4,15 @@ import cn.superiormc.mythicrewards.managers.*;
 import cn.superiormc.mythicrewards.utils.CommonUtil;
 import cn.superiormc.mythicrewards.utils.SpecialMethodUtil;
 import cn.superiormc.mythicrewards.utils.TextUtil;
+import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class MythicRewards extends JavaPlugin {
 
     public static MythicRewards instance;
+
+    private Metrics metrics;
 
     public static final boolean freeVersion = true;
 
@@ -38,7 +41,7 @@ public final class MythicRewards extends JavaPlugin {
             try {
                 Class<?> paperClass = Class.forName("cn.superiormc.mythicrewards.paper.PaperMethodUtil");
                 methodUtil = (SpecialMethodUtil) paperClass.getDeclaredConstructor().newInstance();
-                TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fPaper is found, entering Paper plugin mode...!");
+                TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fPaper is found, entering Paper plugin mode...");
             } catch (Throwable throwable) {
                 TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §cError: The plugin seems break, please download it again from site.");
                 Bukkit.getPluginManager().disablePlugin(this);
@@ -47,7 +50,7 @@ public final class MythicRewards extends JavaPlugin {
             try {
                 Class<?> spigotClass = Class.forName("cn.superiormc.mythicrewards.spigot.SpigotMethodUtil");
                 methodUtil = (SpecialMethodUtil) spigotClass.getDeclaredConstructor().newInstance();
-                TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fSpigot is found, entering Spigot plugin mode...!");
+                TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fSpigot is found, entering Spigot plugin mode...");
             } catch (Throwable throwable) {
                 TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §cError: The plugin seems break, please download it again from site.");
                 Bukkit.getPluginManager().disablePlugin(this);
@@ -70,12 +73,18 @@ public final class MythicRewards extends JavaPlugin {
         new LanguageManager();
         new CommandManager();
         new ListenerManager();
+        metrics = new Metrics(this, 32655);
         TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fYour server version is: " + yearVersion + "." + majorVersion + "." + minorVersion + "!");
         TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fPlugin is loaded. Author: PQguanfang.");
     }
 
     @Override
     public void onDisable() {
+        if (metrics != null) {
+            metrics.shutdown();
+            metrics = null;
+        }
+        ListenerManager.listenerManager.unregisterAllListener();
         TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fPlugin is disabled. Author: PQguanfang.");
     }
 }
