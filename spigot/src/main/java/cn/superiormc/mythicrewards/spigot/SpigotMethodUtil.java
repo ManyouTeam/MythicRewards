@@ -10,14 +10,13 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
+import org.bukkit.entity.*;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.profile.PlayerProfile;
 import org.bukkit.profile.PlayerTextures;
+import org.bukkit.projectiles.ProjectileSource;
 
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -283,6 +282,49 @@ public class SpigotMethodUtil implements SpecialMethodUtil {
     @Override
     public void dropPrivateItem(Player player, ItemStack itemStack, Location loc) {
         // EMPTY
+    }
+
+    @Override
+    public Player getDamager(Entity damager) {
+        if (damager instanceof Player player) {
+            return player;
+        }
+
+        if (damager instanceof Projectile projectile) {
+            ProjectileSource shooter = projectile.getShooter();
+            if (shooter instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof TNTPrimed tnt) {
+            Entity source = tnt.getSource();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof AreaEffectCloud cloud) {
+            ProjectileSource source = cloud.getSource();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof Tameable tameable) {
+            AnimalTamer owner = tameable.getOwner();
+            if (owner instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof EvokerFangs evoker) {
+            LivingEntity source = evoker.getOwner();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+        return null;
     }
 
     @Override

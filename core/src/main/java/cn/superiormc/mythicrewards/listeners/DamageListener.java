@@ -21,7 +21,7 @@ public class DamageListener implements Listener {
             return;
         }
 
-        Player player = CommonUtil.getDamager(event.getDamager());
+        Player player = MythicRewards.methodUtil.getDamager(event.getDamager());
         if (player == null) {
             return;
         }

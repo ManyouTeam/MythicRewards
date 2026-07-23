@@ -2,6 +2,7 @@ package cn.superiormc.mythicrewards.utils;
 
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -68,6 +69,8 @@ public interface SpecialMethodUtil {
                             String... args);
 
     ConfigurationSection serializeItemStack(ItemStack item);
+
+    Player getDamager(Entity damager);
 
     void dropPrivateItem(Player player, ItemStack itemStack, Location loc);
 }

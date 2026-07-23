@@ -20,13 +20,11 @@ import net.kyori.adventure.util.Ticks;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
+import org.bukkit.entity.*;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.projectiles.ProjectileSource;
 
 import java.util.*;
 
@@ -296,6 +294,53 @@ public class PaperMethodUtil implements SpecialMethodUtil {
             return PaperTextUtil.changeToString(entity.customName());
         }
         return PaperTextUtil.changeToString(entity.name());
+    }
+
+    @Override
+    public Player getDamager(Entity damager) {
+        if (damager instanceof Player player) {
+            return player;
+        }
+
+        if (damager instanceof Projectile projectile) {
+            ProjectileSource shooter = projectile.getShooter();
+            if (shooter instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof TNTPrimed tnt) {
+            Entity source = tnt.getSource();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof AreaEffectCloud cloud) {
+            ProjectileSource source = cloud.getSource();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof Tameable tameable) {
+            AnimalTamer owner = tameable.getOwner();
+            if (owner instanceof Player player) {
+                return player;
+            }
+        }
+
+        if (damager instanceof LightningStrike lightning) {
+            return lightning.getCausingPlayer();
+        }
+
+        if (damager instanceof EvokerFangs evoker) {
+            LivingEntity source = evoker.getOwner();
+            if (source instanceof Player player) {
+                return player;
+            }
+        }
+        return null;
     }
 
     @Override
