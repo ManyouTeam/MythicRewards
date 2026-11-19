@@ -32,8 +32,13 @@
 
 ## 🔍Match Entity Rules
 
+* [Match Entity Rules](match-entity-rules/README.md)
 * [None](match-entity-rules/none.md)
 * [Any](match-entity-rules/any.md)
+* [Entity Types](match-entity-rules/entity-types.md)
+* [Monster](match-entity-rules/monster.md)
+* [Animal](match-entity-rules/animal.md)
+* [Ranged](match-entity-rules/ranged.md)
 * [Entity Health](match-entity-rules/entity-health.md)
 * [Entity Tag](match-entity-rules/entity-tag.md)
 * [Entity Contains Name](match-entity-rules/entity-contains-name.md)

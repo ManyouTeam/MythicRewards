@@ -48,7 +48,7 @@ general-actions:
 ## General Options
 
 * `weight` option represents this rule apply weight.
-* `match-entity` option represents which mobs will trigger this rule.
+* `match-entity` filters which entities can trigger this rule. See [Match Entity Rules](../match-entity-rules/README.md).
 
 {% hint style="warning" %}
 Each entity can only trigger one reward rule! If the entity matches multiple reward rules, only the first detected reward rule will be triggered, and this setting will not be adjusted in subsequent updates.

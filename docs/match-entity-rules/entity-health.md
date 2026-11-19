@@ -1,9 +1,8 @@
 # Entity Health
 
-## Entity Health
+`entity-health` matches when the entity's current health is at least the configured value. The example matches an entity with exactly 50 health or more when MythicRewards evaluates the rule.
 
-The entity health must be greater than the value you set here.
-
-<pre class="language-yaml"><code class="lang-yaml"><strong>match-entity:
-</strong><strong>  entity-health: 50
-</strong></code></pre>
+```yaml
+match-entity:
+  entity-health: 50
+```

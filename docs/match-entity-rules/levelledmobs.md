@@ -1,19 +1,3 @@
 # LevelledMobs
 
-## LevelledMobs
-
-Match LevelledMobs level.
-
-```yaml
-match-entity:
-  levelled-mobs: "10~20"     # Matches mobs with levels between 10 and 20
-```
-
-#### Matching Rules
-
-| Type                  | Example   | Description                                |
-| --------------------- | --------- | ------------------------------------------ |
-| Range                 | `"10~20"` | Matches mobs with levels between 10 and 20 |
-| Greater than or equal | `">=5"`   | Matches mobs with level ≥ 5                |
-| Less than or equal    | `"<=50"`  | Matches mobs with level ≤ 50               |
-| Exact match           | `"15"`    | Matches mobs with level = 15               |
+The `levelled-mobs` filter requires the LevelledMobs plugin. The current implementation checks for a list before evaluating the filter and reads the value as text. As a result, a scalar such as `levelled-mobs: "10~20"` is skipped, and a YAML list does not provide a valid level expression. This key currently cannot reliably filter mobs by level.

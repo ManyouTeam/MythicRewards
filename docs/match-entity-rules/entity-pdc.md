@@ -1,10 +1,6 @@
 # Entity PDC
 
-## EntityPDC
-
-`EntityPDC` allows you to match entities based on values stored in their **PersistentDataContainer (PDC)**.
-
-
+`entity-pdc` matches values in the entity's Persistent Data Container (PDC). At least one configured key and value pair must match.
 
 ```yaml
 match-entity:
@@ -16,18 +12,13 @@ match-entity:
     "myplugin:category": "*elite*"  # Fuzzy match (contains "elite")
 ```
 
-#### Matching Rules Type
+| Match | Example | Behavior |
+| --- | --- | --- |
+| Numeric equality | `10`, `"=10"` | Compares the stored number with the configured value. |
+| Numeric range | `"10~20"` | Includes both endpoints. |
+| Numeric comparison | `">=5"`, `"<10"` | Supports `>`, `<`, `>=`, and `<=`. |
+| String contains | `"Boss"` | Matches any string containing `Boss`, ignoring case. |
+| String wildcard | `"boss*"`, `"*boss"`, `"*boss*"` | Matches the full string, ignoring case. `*` can match zero or more characters. |
+| Boolean | `true`, `false` | Treats a stored byte of `0` as `false` and any other byte as `true`. |
 
-| Type               | Example                          | Description                      |
-| ------------------ | -------------------------------- | -------------------------------- |
-| Numeric range      | `"10~20"`                        | Matches values between 10 and 20 |
-| Numeric comparison | `">=5"`, `"<10"`                 | Supports `>`, `<`, `>=`, `<=`    |
-| String wildcard    | `"boss*"`, `"*boss"`, `"*boss*"` | Supports `*` wildcard matching   |
-| String exact       | `"Boss"`                         | Case-insensitive exact match     |
-| Boolean            | `true` / `false`                 | Matches boolean values           |
-
-#### Notes&#x20;
-
-* Keys must be valid NamespacedKeys (e.g. myplugin:rank).
-* The rule reads data from the entity’s PDC and compares it with the provided values.
-* If any key matches successfully, the rule returns true.
+Use namespaced keys such as `myplugin:rank`. Numeric comparisons support values stored as `INTEGER`, `LONG`, `FLOAT`, or `DOUBLE`.

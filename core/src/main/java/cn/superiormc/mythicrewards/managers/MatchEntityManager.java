@@ -32,6 +32,7 @@ public class MatchEntityManager {
         registerNewRule(new Not());
         registerNewRule(new Ranged());
         registerNewRule(new Monster());
+        registerNewRule(new Animal());
         if (CommonUtil.checkPluginLoad("MythicMobs")) {
             registerNewRule(new MythicMobs());
         }
