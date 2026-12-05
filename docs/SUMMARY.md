@@ -29,6 +29,7 @@
 * [📚Reward Rule Example - Rank](reward-rules/reward-rule-example-rank.md)
 * [📚Reward Rule Example - Separate](reward-rules/reward-rule-example-separate.md)
 * [📚Reward Rule Example - Separate Pack](reward-rules/reward-rule-example-separate-pack.md)
+* [📚Reward Rule Example - Holiday Bonus](reward-rules/reward-rule-example-holiday.md)
 
 ## 🔍Match Entity Rules
 

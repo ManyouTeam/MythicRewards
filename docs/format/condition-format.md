@@ -13,6 +13,7 @@ MythicRewards supports those placeholders in ActionFormat and ConditionFormat.
 * {player-pitch}
 * {player-yaw}
 * {player} - Player Name
+* `{entity-world}` - World containing the defeated mob.
 * {entity-x}
 * {entity-y}
 * {entity-z}

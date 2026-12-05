@@ -1,9 +1,11 @@
 package cn.superiormc.mythicrewards.objects.rule;
-import cn.superiormc.mythicrewards.MythicRewards;
+
 import cn.superiormc.mythicrewards.listeners.DamageTracker;
 import cn.superiormc.mythicrewards.listeners.TrackerResult;
+import cn.superiormc.mythicrewards.managers.ErrorManager;
 import cn.superiormc.mythicrewards.managers.MatchEntityManager;
 import cn.superiormc.mythicrewards.objects.ObjectAction;
+import cn.superiormc.mythicrewards.objects.ObjectCondition;
 import cn.superiormc.mythicrewards.utils.TextUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -12,12 +14,18 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
+
+    private static final Pattern ID_PART = Pattern.compile("[0-9]+|[^0-9]");
 
     private final String id;
 
@@ -27,9 +35,25 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
 
     private final ObjectAction allActions;
 
+    private final ObjectAction firstHitActions;
+
+    private final ObjectAction lastHitActions;
+
+    private final String hitRewardMode;
+
     private Collection<ObjectAction> packActions;
 
+    private final ObjectCondition conditions;
+
+    private final boolean hasConditions;
+
     private final DamageTracker damageTracker;
+
+    private final boolean override;
+
+    private final double minDamage;
+
+    private final double minPercentage;
 
     private final long timeOutTicks;
 
@@ -42,12 +66,27 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
         this.config = config;
         this.generalActions = new ObjectAction(config.getConfigurationSection("general-actions"));
         this.allActions = new ObjectAction(config.getConfigurationSection("all-actions"));
+        this.firstHitActions = new ObjectAction(config.getConfigurationSection("first-hit-actions"));
+        this.lastHitActions = new ObjectAction(config.getConfigurationSection("last-hit-actions"));
+        String hitRewardMode = config.getString("hit-reward-mode", "both");
+        if (!hitRewardMode.equals("both") && !hitRewardMode.equals("prefer-first") && !hitRewardMode.equals("prefer-last")) {
+            ErrorManager.errorManager.sendErrorMessage("§cError: Invalid hit-reward-mode in reward rule " + id +
+                    ". Use both, prefer-first, or prefer-last. Using both.");
+            hitRewardMode = "both";
+        }
+        this.hitRewardMode = hitRewardMode;
+        ConfigurationSection conditionsSection = config.getConfigurationSection("conditions");
+        this.conditions = new ObjectCondition(conditionsSection);
+        this.hasConditions = conditionsSection != null
+                && conditionsSection.getKeys(false).stream().anyMatch(conditionsSection::isConfigurationSection);
         this.damageTracker = new DamageTracker(this);
+        this.override = config.getBoolean("override", true);
+        this.minDamage = config.getDouble("min-damage", 0);
+        this.minPercentage = Math.min(config.getDouble("min-percentage", 0), 100);
         this.timeOutTicks = config.getLong("time-out-ticks", 6000);
         this.preventVanillaDrops = config.getBoolean("prevent-vanilla-drops");
         this.dropExp = config.getInt("drop-exp", -1);
         initPackActions();
-        //this.condition = new ObjectCondition(config.getConfigurationSection("conditions"));
     }
 
     private void initPackActions() {
@@ -85,26 +124,84 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
         damageTracker.addDamage(entity, player, damage);
     }
 
-    public void startGiveAction(LivingEntity entity) {
-        TrackerResult trackerResult = new TrackerResult(damageTracker, entity);
-        List<Player> allPlayers = trackerResult.getAllPlayers();
+    public void addExternalDamage(LivingEntity entity, Player player, double damage) {
+        damageTracker.addDamage(entity, player, damage, false);
+    }
 
-        for (Player tempVal1 : allPlayers) {
+    public void startGiveAction(LivingEntity entity) {
+        TrackerResult trackerResult;
+        try {
+            trackerResult = getTrackerResult(entity);
+        } finally {
+            clearDamage(entity);
+        }
+        if (meetsConditions(trackerResult)) {
+            runRewardActions(trackerResult);
+        }
+    }
+
+    public boolean hasTrackedDamage(UUID entityId) {
+        return damageTracker.hasTrackedDamage(entityId);
+    }
+
+    public TrackerResult getTrackerResult(LivingEntity entity) {
+        return new TrackerResult(damageTracker, entity);
+    }
+
+    public boolean meetsConditions(TrackerResult result) {
+        if (!hasConditions()) {
+            return true;
+        }
+        List<Player> players = result.getAllPlayers();
+        return !players.isEmpty() && conditions.getAllBoolean(players.get(0), result);
+    }
+
+    public void runRewardActions(TrackerResult trackerResult) {
+        UUID killingPlayerId = lastHitActions.isEmpty() ? null : DamageTracker.getKillingPlayerFromLastDamage(trackerResult.getEntity());
+        runRewardActions(trackerResult, killingPlayerId);
+    }
+
+    public void runRewardActions(TrackerResult trackerResult, UUID killingPlayerId) {
+        List<Player> eligiblePlayers = trackerResult.getAllPlayers().stream()
+                .filter(player -> trackerResult.meetsDamageThresholds(player, minDamage, minPercentage))
+                .toList();
+
+        for (Player tempVal1 : eligiblePlayers) {
             generalActions.runAllActions(tempVal1, trackerResult);
         }
 
         Collection<? extends Player> players = Bukkit.getOnlinePlayers();
         for (Player tempVal2 : players) {
-            allActions.runAllActions(tempVal2, trackerResult);
+            if (trackerResult.meetsDamageThresholds(tempVal2, minDamage, minPercentage)) {
+                allActions.runAllActions(tempVal2, trackerResult);
+            }
+        }
+
+        Player firstHitPlayer = firstHitActions.isEmpty() ? null : trackerResult.getFirstHitPlayer();
+        Player lastHitPlayer = lastHitActions.isEmpty() ? null : trackerResult.getLastHitPlayer(killingPlayerId);
+        boolean rewardFirst = firstHitPlayer != null && trackerResult.meetsDamageThresholds(firstHitPlayer, minDamage, minPercentage);
+        boolean rewardLast = lastHitPlayer != null && trackerResult.meetsDamageThresholds(lastHitPlayer, minDamage, minPercentage);
+        if (hitRewardMode.equals("prefer-first")) {
+            rewardFirst = rewardFirst && firstHitActions.hasActionForRank(trackerResult.getPlayerRank(firstHitPlayer));
+            rewardLast = rewardLast && !rewardFirst;
+        } else if (hitRewardMode.equals("prefer-last")) {
+            rewardLast = rewardLast && lastHitActions.hasActionForRank(trackerResult.getPlayerRank(lastHitPlayer));
+            rewardFirst = rewardFirst && !rewardLast;
+        }
+        if (rewardFirst) {
+            firstHitActions.runAllActions(firstHitPlayer, trackerResult);
+        }
+        if (rewardLast) {
+            lastHitActions.runAllActions(lastHitPlayer, trackerResult);
         }
 
         for (ObjectAction action : packActions) {
             int amount = action.getAmount();
-            if (amount <= 0 || allPlayers.isEmpty()) {
+            if (amount <= 0 || eligiblePlayers.isEmpty()) {
                 continue;
             }
 
-            List<Player> availablePlayers = new ArrayList<>(allPlayers);
+            List<Player> availablePlayers = new ArrayList<>(eligiblePlayers);
 
             for (int i = 0; i < amount && !availablePlayers.isEmpty(); i++) {
                 Player selected = weightedRandomPick(availablePlayers, trackerResult);
@@ -115,7 +212,6 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
                 }
             }
         }
-        clearDamage(entity);
     }
 
     private Player weightedRandomPick(List<Player> players, TrackerResult trackerResult) {
@@ -123,7 +219,9 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
         for (Player p : players) {
             totalWeight += trackerResult.getPlayerPercentage(p);
         }
-        if (totalWeight <= 0) return null;
+        if (totalWeight <= 0) {
+            return null;
+        }
 
         double rand = new Random().nextDouble() * totalWeight;
         double cumulative = 0.0;
@@ -143,12 +241,24 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
         damageTracker.clearDamage(entity);
     }
 
+    public void clearDamage(UUID entityId) {
+        damageTracker.clearDamage(entityId);
+    }
+
     public String getId() {
         return id;
     }
 
     public int getWeight() {
         return config.getInt("weight", 0);
+    }
+
+    public boolean isOverride() {
+        return override;
+    }
+
+    public boolean hasConditions() {
+        return hasConditions;
     }
 
     public long getTimeOutTicks() {
@@ -164,30 +274,30 @@ public class ObjectSingleRule implements Comparable<ObjectSingleRule> {
     }
 
     @Override
-    public int compareTo(@NotNull ObjectSingleRule otherPrefix) {
-        if (getWeight() == otherPrefix.getWeight()) {
-            int len1 = getId().length();
-            int len2 = otherPrefix.getId().length();
-            int minLength = Math.min(len1, len2);
-
-            for (int i = 0; i < minLength; i++) {
-                char c1 = getId().charAt(i);
-                char c2 = otherPrefix.getId().charAt(i);
-
-                if (c1 != c2) {
-                    if (Character.isDigit(c1) && Character.isDigit(c2)) {
-                        // 如果字符都是数字，则按照数字大小进行比较
-                        return Integer.compare(Integer.parseInt(getId().substring(i)), Integer.parseInt(otherPrefix.getId().substring(i)));
-                    } else {
-                        // 否则，按照字符的unicode值进行比较
-                        return c1 - c2;
-                    }
-                }
-            }
-
-            return len1 - len2;
+    public int compareTo(@NotNull ObjectSingleRule other) {
+        int weightOrder = Integer.compare(getWeight(), other.getWeight());
+        if (weightOrder != 0) {
+            return weightOrder;
         }
-        return getWeight() - otherPrefix.getWeight();
+        Matcher left = ID_PART.matcher(id);
+        Matcher right = ID_PART.matcher(other.id);
+        while (left.find()) {
+            if (!right.find()) {
+                return 1;
+            }
+            String a = left.group();
+            String b = right.group();
+            int order;
+            if (a.charAt(0) >= '0' && a.charAt(0) <= '9' && b.charAt(0) >= '0' && b.charAt(0) <= '9') {
+                order = new BigInteger(a).compareTo(new BigInteger(b));
+            } else {
+                order = a.compareTo(b);
+            }
+            if (order != 0) {
+                return order;
+            }
+        }
+        return right.find() ? -1 : id.compareTo(other.id);
     }
 
     @Override

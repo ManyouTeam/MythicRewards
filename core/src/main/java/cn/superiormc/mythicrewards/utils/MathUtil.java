@@ -45,7 +45,9 @@ public class MathUtil {
                     return m;
                 });
                 env.addFunction("min", d -> {
-                    if (d.length == 0) return 0;
+                    if (d.length == 0) {
+                        return 0;
+                    }
                     double m = d[0];
                     for (int i = 1; i < d.length; i++) {
                         m = Math.min(m, d[i]);
@@ -87,9 +89,6 @@ public class MathUtil {
             return Crunch.evaluateExpression(mathStr);
         }
         catch (Throwable throwable) {
-            if (ConfigManager.configManager.getBoolean("debug")) {
-                throwable.printStackTrace();
-            }
             ErrorManager.errorManager.sendErrorMessage("§cError: Your number option value " +
                     mathStr + " can not be read as a number, maybe" +
                     "set math.enabled to false in config.yml maybe solve this problem!");

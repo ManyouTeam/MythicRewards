@@ -1,17 +1,20 @@
 package cn.superiormc.mythicrewards.managers;
 
 import cn.superiormc.mythicrewards.MythicRewards;
-import cn.superiormc.mythicrewards.objects.LicenseType;
 import cn.superiormc.mythicrewards.objects.rule.ObjectSingleRule;
 import cn.superiormc.mythicrewards.utils.TextUtil;
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.plugin.Plugin;
 
 import java.io.File;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 public class ConfigManager {
 
@@ -21,9 +24,13 @@ public class ConfigManager {
 
     public Map<String, ObjectSingleRule> ruleMap = new TreeMap<>();
 
-    public Map<UUID, ObjectSingleRule> entityMatchMap = new HashMap<>();
+    private final Map<UUID, List<ObjectSingleRule>> entityMatchMap = new ConcurrentHashMap<>();
 
     public Collection<ObjectSingleRule> ruleCaches = new TreeSet<>();
+
+    private final Map<Plugin, Predicate<World>> externalMobWorlds = new ConcurrentHashMap<>();
+
+    private final Map<UUID, ObjectSingleRule> externalRules = new ConcurrentHashMap<>();
 
     public ConfigManager() {
         configManager = this;
@@ -69,61 +76,122 @@ public class ConfigManager {
         }
     }
 
-    public boolean containsEntityMatchRuleCache(LivingEntity entity) {
-        return entity != null && entityMatchMap.containsKey(entity.getUniqueId());
-    }
-
-    public ObjectSingleRule getEntityMatchRule(LivingEntity entity) {
-        if (entity == null) {
-            return null;
-        }
+    public List<ObjectSingleRule> getEntityMatchRules(LivingEntity entity) {
         UUID entityId = entity.getUniqueId();
-        if (entityMatchMap.containsKey(entityId)) {
-            return entityMatchMap.get(entityId);
+        if (externalRules.containsKey(entityId) || isExternalMobWorld(entity.getWorld())) {
+            return List.of();
         }
-        for (ObjectSingleRule rule: ruleCaches) {
-            if (rule.getMatchEntity(entity)) {
-                entityMatchMap.put(entityId, rule);
-                if (ConfigManager.configManager.getBoolean("debug")) {
-                    TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fAdded rule cache for entity: " +
-                            MythicRewards.methodUtil.getEntityName(entity) + " (" + entity.getUniqueId().toString() + "), match rule: " + rule.getId() + "!");
-                    TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fNow entity cache amount: " + entityMatchMap.size() + "!");
-                }
-                return rule;
+        List<ObjectSingleRule> cached = entityMatchMap.get(entityId);
+        if (cached != null) {
+            return cached;
+        }
+        List<ObjectSingleRule> matches = new ArrayList<>();
+        for (ObjectSingleRule rule : ruleCaches) {
+            if (!rule.getMatchEntity(entity)) {
+                continue;
+            }
+            matches.add(rule);
+            if (rule.isOverride() && !rule.hasConditions()) {
+                break;
             }
         }
-        return null;
-    }
-
-    public ObjectSingleRule getEntityMatchRuleCache(LivingEntity entity) {
-        if (entity == null) {
-            return null;
+        if (matches.isEmpty()) {
+            return List.of();
         }
-        UUID entityId = entity.getUniqueId();
-        if (entityMatchMap.containsKey(entityId)) {
-            return entityMatchMap.get(entityId);
-        }
-        return null;
-    }
-
-    public void removeEntityMatchMap(LivingEntity entity) {
-        if (entity == null) {
-            return;
-        }
-        if (ConfigManager.configManager.getBoolean("debug")) {
-            TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fRemoved rule cache for entity: " +
-                    MythicRewards.methodUtil.getEntityName(entity) + " (" + entity.getUniqueId().toString() + ")!");
+        List<ObjectSingleRule> rules = List.copyOf(matches);
+        entityMatchMap.put(entityId, rules);
+        if (getBoolean("debug")) {
+            TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fAdded rule cache for entity: " +
+                    MythicRewards.methodUtil.getEntityName(entity) + " (" + entityId + "), match rules: " + rules + "!");
             TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fNow entity cache amount: " + entityMatchMap.size() + "!");
         }
-        removeEntityMatchMap(entity.getUniqueId());
+        return rules;
     }
 
-    public void removeEntityMatchMap(UUID entityId) {
-        entityMatchMap.remove(entityId);
+    public List<ObjectSingleRule> takeEntityMatchRules(LivingEntity entity) {
+        UUID entityId = entity.getUniqueId();
+        List<ObjectSingleRule> rules = entityMatchMap.remove(entityId);
+        if (rules == null) {
+            return List.of();
+        }
+        if (getBoolean("debug")) {
+            TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fRemoved rule cache for entity: " +
+                    MythicRewards.methodUtil.getEntityName(entity) + " (" + entityId + ")!");
+            TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fNow entity cache amount: " + entityMatchMap.size() + "!");
+        }
+        if (externalRules.containsKey(entityId) || isExternalMobWorld(entity.getWorld())) {
+            for (ObjectSingleRule rule : rules) {
+                rule.clearDamage(entityId);
+            }
+            return List.of();
+        }
+        return rules;
     }
 
-    public Map<UUID, ObjectSingleRule> getEntityMatchMap() {
-        return entityMatchMap;
+    public void registerExternalMobWorlds(Plugin owner, Predicate<World> worlds) {
+        externalMobWorlds.put(owner, worlds);
+    }
+
+    public void unregisterExternalMobWorlds(Plugin owner) {
+        externalMobWorlds.remove(owner);
+    }
+
+    public boolean isExternalMobWorld(World world) {
+        return externalMobWorlds.entrySet().stream()
+                .anyMatch(entry -> entry.getKey().isEnabled() && entry.getValue().test(world));
+    }
+
+    public void bindExternalRule(LivingEntity entity, ObjectSingleRule rule) {
+        UUID entityId = entity.getUniqueId();
+        ObjectSingleRule previous = externalRules.putIfAbsent(entityId, rule);
+        if (previous != null && previous != rule) {
+            throw new IllegalStateException("Entity " + entityId + " already has an external reward rule");
+        }
+        List<ObjectSingleRule> automaticRules = entityMatchMap.remove(entityId);
+        if (automaticRules != null) {
+            for (ObjectSingleRule automatic : automaticRules) {
+                automatic.clearDamage(entityId);
+            }
+        }
+    }
+
+    public ObjectSingleRule getExternalRule(LivingEntity entity) {
+        return externalRules.get(entity.getUniqueId());
+    }
+
+    public void unbindExternalRule(UUID entityId) {
+        ObjectSingleRule rule = externalRules.remove(entityId);
+        if (rule != null) {
+            rule.clearDamage(entityId);
+        }
+    }
+
+    public void settleExternalRule(LivingEntity entity) {
+        ObjectSingleRule rule = externalRules.remove(entity.getUniqueId());
+        if (rule != null) {
+            rule.startGiveAction(entity);
+        }
+    }
+
+    public void clearExternalMobState() {
+        for (UUID entityId : externalRules.keySet()) {
+            unbindExternalRule(entityId);
+        }
+        externalMobWorlds.clear();
+    }
+
+    public void expireEntityMatchRule(UUID entityId, ObjectSingleRule rule) {
+        entityMatchMap.computeIfPresent(entityId, (id, rules) -> {
+            if (!rules.contains(rule)) {
+                return rules;
+            }
+            for (ObjectSingleRule match : rules) {
+                if (match.hasTrackedDamage(id)) {
+                    return rules;
+                }
+            }
+            return null;
+        });
     }
 
     public boolean getBoolean(String path) {

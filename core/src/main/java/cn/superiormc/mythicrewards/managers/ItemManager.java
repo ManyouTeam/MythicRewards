@@ -33,31 +33,37 @@ public class ItemManager {
 
     public void initSavedItems() {
         savedItemMap.clear();
+        savedItemFormatMap.clear();
         File dir = new File(MythicRewards.instance.getDataFolder() + "/items");
-        if (!dir.exists()) {
-            dir.mkdir();
-        }
-        File[] tempList = dir.listFiles();
-        if (tempList == null) {
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            ErrorManager.errorManager.sendErrorMessage("§cError: Can not create saved item directory " + dir);
             return;
         }
-        for (File file : tempList) {
-            if (file.getName().endsWith(".yml")) {
-                YamlConfiguration section = YamlConfiguration.loadConfiguration(file);
-                String key = file.getName();
-                key = key.substring(0, key.length() - 4);
+        File[] files = dir.listFiles(file -> file.isFile() && file.getName().endsWith(".yml"));
+        if (files == null) {
+            ErrorManager.errorManager.sendErrorMessage("§cError: Can not list saved item directory " + dir);
+            return;
+        }
+        for (File file : files) {
+            String key = file.getName().substring(0, file.getName().length() - 4);
+            try {
+                YamlConfiguration section = new YamlConfiguration();
+                section.load(file);
                 Object object = section.get("item");
-                try {
-                    if (section.getKeys(false).size() == 1 && object != null) {
-                        savedItemMap.put(key, MythicRewards.methodUtil.getItemObject(object));
-                        TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fLoaded Bukkit Saved Item: " + key + ".yml!");
-                    } else {
-                        savedItemFormatMap.put(key, section);
-                        TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fLoaded ItemFormat Saved Item: " + key + ".yml!");
+                if (section.getKeys(false).size() == 1 && object != null) {
+                    ItemStack item = MythicRewards.methodUtil.getItemObject(object);
+                    if (item == null) {
+                        throw new IllegalArgumentException("Unsupported saved item object");
                     }
-                } catch (Throwable throwable) {
-                    ErrorManager.errorManager.sendErrorMessage("§cError: Failed to load Saved Item: " + key + ". If this error always happens, try delete this save item because this save item file maybe break or not support new server or plugin version.");
+                    savedItemMap.put(key, item);
+                    TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fLoaded Bukkit Saved Item: " + key + ".yml!");
+                } else {
+                    savedItemFormatMap.put(key, section);
+                    TextUtil.sendMessage(null, TextUtil.pluginPrefix() + " §fLoaded ItemFormat Saved Item: " + key + ".yml!");
                 }
+            } catch (Throwable error) {
+                ErrorManager.errorManager.sendErrorMessage("§cError: Failed to load Saved Item: " + key + ". "
+                        + error.getMessage());
             }
         }
     }
@@ -75,8 +81,9 @@ public class ItemManager {
             Path path = new File(dir.getPath(), key + ".yml").toPath();
             try {
                 Files.write(path, yaml.getBytes(StandardCharsets.UTF_8));
-            } catch (IOException e) {
-                e.printStackTrace();
+            } catch (IOException error) {
+                SchedulerUtil.runSync(() -> ErrorManager.errorManager.sendErrorMessage(
+                        "§cError: Failed to save Saved Item: " + key + ". " + error.getMessage()));
             }
         });
         savedItemMap.put(key, item);
@@ -94,8 +101,9 @@ public class ItemManager {
             Path path = new File(dir.getPath(), key + ".yml").toPath();
             try {
                 Files.write(path, yaml.getBytes(StandardCharsets.UTF_8));
-            } catch (IOException e) {
-                e.printStackTrace();
+            } catch (IOException error) {
+                SchedulerUtil.runSync(() -> ErrorManager.errorManager.sendErrorMessage(
+                        "§cError: Failed to save Saved Item: " + key + ". " + error.getMessage()));
             }
         });
         savedItemFormatMap.put(key, briefcase);

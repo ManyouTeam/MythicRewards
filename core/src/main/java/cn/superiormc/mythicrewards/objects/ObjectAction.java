@@ -50,6 +50,10 @@ public class ObjectAction {
         }
     }
 
+    public boolean hasActionForRank(int rank) {
+        return everyActions.stream().anyMatch(action -> action.meetRankLimit(rank));
+    }
+
     public void runRandomEveryActions(Player player, TrackerResult result, int x) {
         Collections.shuffle(everyActions);  // 随机打乱动作顺序
         for (int i = 0; i < Math.min(x, everyActions.size()); i++) {

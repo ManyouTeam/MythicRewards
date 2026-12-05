@@ -80,6 +80,9 @@ public final class MythicRewards extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (ConfigManager.configManager != null) {
+            ConfigManager.configManager.clearExternalMobState();
+        }
         if (metrics != null) {
             metrics.shutdown();
             metrics = null;

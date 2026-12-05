@@ -1,3 +1,10 @@
+# Lower values match first. Set override to false to let other matching rules run.
+weight: 0
+override: true
+# Minimum contribution to receive rewards or enter pack draws (percentage: 0–100).
+min-damage: 0
+min-percentage: 0
+
 match-entity:
   mythicmobs:
     - 'Example'
@@ -7,6 +14,10 @@ time-out-ticks: 6000
 
 prevent-vanilla-drops: false
 drop-exp: -1
+
+# Optional: first-hit-actions and last-hit-actions use the same format as general-actions.
+# Use prefer-first or prefer-last to run at most one hit action group.
+hit-reward-mode: both
 
 general-actions:
   1:

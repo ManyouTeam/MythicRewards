@@ -26,7 +26,6 @@ public abstract class AbstractSingleRun {
         if (content == null) {
             return "";
         }
-
         content = CommonUtil.modifyString(player, content,
                 "world", player.getWorld().getName(),
                 "player-x", String.valueOf(player.getLocation().getX()),
@@ -35,6 +34,7 @@ public abstract class AbstractSingleRun {
                 "player-pitch", String.valueOf(player.getLocation().getPitch()),
                 "player-yaw", String.valueOf(player.getLocation().getYaw()),
                 "player", player.getName(),
+                "entity-world", result.getEntity().getWorld().getName(),
                 "entity-x", String.valueOf(result.getEntity().getLocation().getX()),
                 "entity-y", String.valueOf(result.getEntity().getLocation().getY()),
                 "entity-z", String.valueOf(result.getEntity().getLocation().getZ()),

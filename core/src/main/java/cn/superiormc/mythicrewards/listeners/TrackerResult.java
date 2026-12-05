@@ -1,8 +1,6 @@
 package cn.superiormc.mythicrewards.listeners;
 
-import cn.superiormc.mythicrewards.MythicRewards;
 import cn.superiormc.mythicrewards.managers.ConfigManager;
-import cn.superiormc.mythicrewards.utils.SchedulerUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -19,6 +17,10 @@ public class TrackerResult {
 
     private final double totalDamage;
 
+    private final UUID firstHitPlayer;
+
+    private final UUID lastHitPlayer;
+
     private String entityName;
 
     private final List<SinglePlayerResult> results;
@@ -27,6 +29,9 @@ public class TrackerResult {
 
     public TrackerResult(DamageTracker damageTracker, LivingEntity entity) {
         this.entity = entity;
+        UUID entityId = entity.getUniqueId();
+        this.firstHitPlayer = damageTracker.getFirstHitPlayer(entityId);
+        this.lastHitPlayer = damageTracker.getLastHitPlayer(entityId);
 
         Map<UUID, Double> damageMap = damageTracker.getDamageMap(entity);
         this.totalDamage = damageMap.values().stream().mapToDouble(Double::doubleValue).sum();
@@ -41,7 +46,7 @@ public class TrackerResult {
             int rank = i + 1;
             UUID uuid = sorted.get(i).getKey();
             double dmg = sorted.get(i).getValue();
-            double percent = totalDamage > 0 ? (dmg / totalDamage * 100.0) : 0.0;
+            double percent = totalDamage > 0 ? dmg * 100.0 / totalDamage : 0.0;
 
             Player player = Bukkit.getPlayer(uuid);
             String name = player != null
@@ -117,6 +122,18 @@ public class TrackerResult {
         return r != null ? r.percentage() : 0.0;
     }
 
+    public boolean meetsDamageThresholds(Player player, double minDamage, double minPercentage) {
+        return getPlayerDamage(player) >= minDamage && getPlayerPercentage(player) >= minPercentage;
+    }
+
+    public Player getFirstHitPlayer() {
+        return firstHitPlayer == null ? null : Bukkit.getPlayer(firstHitPlayer);
+    }
+
+    public Player getLastHitPlayer(UUID killingPlayerId) {
+        return killingPlayerId != null && killingPlayerId.equals(lastHitPlayer) ? Bukkit.getPlayer(lastHitPlayer) : null;
+    }
+
     public List<Player> getAllPlayers() {
         List<Player> players = new ArrayList<>();
         for (SinglePlayerResult r : results) {
@@ -155,4 +172,5 @@ record SinglePlayerResult(
         String playerName,
         double damage,
         double percentage
-) { }
+) {
+}
