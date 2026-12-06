@@ -1,13 +1,12 @@
 package cn.superiormc.mythicrewards.objects.matchentity;
 
+import cn.superiormc.mythicrewards.managers.ErrorManager;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
-
-import java.util.Objects;
 
 public class LevelledMobs extends AbstractMatchEntityRule {
 
@@ -18,38 +17,45 @@ public class LevelledMobs extends AbstractMatchEntityRule {
     @Override
     public boolean getMatch(ConfigurationSection section, LivingEntity entity) {
         String rankSetting = section.getString("levelled-mobs");
-        int rank = getMobLevel(entity);
         if (rankSetting == null) {
             return true;
         }
-        if (rankSetting.contains("~")) {
-            String[] parts = rankSetting.split("~");
-            int min = Integer.parseInt(parts[0]);
-            int max = Integer.parseInt(parts[1]);
-            return rank >= min && rank <= max;
-        } else if (rankSetting.startsWith("<=")) {
-            int max = Integer.parseInt(rankSetting.substring(2));
-            return rank <= max;
-        } else if (rankSetting.startsWith(">=")) {
-            int min = Integer.parseInt(rankSetting.substring(2));
-            return rank >= min;
-        } else {
-            return rank == Integer.parseInt(rankSetting);
+        rankSetting = rankSetting.trim();
+        int min = Integer.MIN_VALUE;
+        int max = Integer.MAX_VALUE;
+        try {
+            if (rankSetting.contains("~")) {
+                String[] parts = rankSetting.split("~", 2);
+                min = Integer.parseInt(parts[0].trim());
+                max = Integer.parseInt(parts[1].trim());
+            } else if (rankSetting.startsWith("<=")) {
+                max = Integer.parseInt(rankSetting.substring(2).trim());
+            } else if (rankSetting.startsWith(">=")) {
+                min = Integer.parseInt(rankSetting.substring(2).trim());
+            } else {
+                min = Integer.parseInt(rankSetting);
+                max = min;
+            }
+        } catch (NumberFormatException exception) {
+            ErrorManager.errorManager.sendErrorMessage("§cError: Invalid levelled-mobs expression '" + rankSetting +
+                    "' in " + section.getCurrentPath() + ". Expected an integer, min~max, >=min, or <=max.");
+            return false;
         }
+        Integer rank = getMobLevel(entity);
+        return rank != null && rank >= min && rank <= max;
     }
 
     @Override
     public boolean configNotContains(ConfigurationSection section) {
-        return section.getStringList("levelled-mobs").isEmpty();
+        return !section.contains("levelled-mobs");
     }
 
-    private int getMobLevel(LivingEntity livingEntity){
+    private Integer getMobLevel(LivingEntity livingEntity) {
         Plugin levelledMobsPlugin = Bukkit.getPluginManager().getPlugin("LevelledMobs");
-        if (levelledMobsPlugin == null) return 0;
+        if (levelledMobsPlugin == null) {
+            return null;
+        }
         NamespacedKey levelKey = new NamespacedKey(levelledMobsPlugin, "level");
-        return Objects.requireNonNullElse(
-                livingEntity.getPersistentDataContainer().get(levelKey, PersistentDataType.INTEGER),
-                0
-        );
+        return livingEntity.getPersistentDataContainer().get(levelKey, PersistentDataType.INTEGER);
     }
 }
